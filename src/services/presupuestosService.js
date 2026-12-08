@@ -59,7 +59,18 @@ export async function createPresupuesto(presupuesto) {
     if (itemsServiceError) throw itemsServiceError;
   }
 
-  return mapPresupuestoRow(data, items || []);
+  return mapPresupuestoRow(data, uiItemsToRows(items));
+}
+
+/** Convierte ítems en formato UI (camelCase) a filas de la tabla (snake_case). */
+function uiItemsToRows(items) {
+  return (items || []).map(item => ({
+    id: item.id,
+    descripcion: item.descripcion,
+    cantidad: item.cantidad,
+    precio_unitario: item.precioUnitario,
+    total: item.total,
+  }));
 }
 
 export async function updatePresupuesto(id, presupuesto) {
@@ -77,22 +88,48 @@ export async function updatePresupuesto(id, presupuesto) {
   if (serviceError) throw serviceError;
 
   if (items) {
-    await supabase.from('presupuesto_items').delete().eq('presupuesto_id', id);
+    // 1) Ítems existentes (para distinguir cuáles actualizar y cuáles borrar)
+    const { data: actuales, error: readError } = await supabase
+      .from('presupuesto_items')
+      .select('id')
+      .eq('presupuesto_id', id);
+    const readServiceError = handleSupabaseError(readError);
+    if (readServiceError) throw readServiceError;
+
+    const idsExistentes = new Set((actuales || []).map(r => r.id));
+    const idsQuedan = new Set(items.map(i => i.id).filter(idItem => idsExistentes.has(idItem)));
+
+    // 2) Upsert ANTES de borrar nada: si falla, las partidas originales siguen intactas.
     if (items.length) {
       const itemsPayload = items.map(item => ({
+        ...(item.id && idsExistentes.has(item.id) ? { id: item.id } : {}),
         presupuesto_id: id,
         descripcion: item.descripcion,
         cantidad: Number(item.cantidad || 0),
         precio_unitario: Number(item.precioUnitario || 0),
         total: Number(item.total || 0),
       }));
-      const { error: itemsError } = await supabase.from('presupuesto_items').insert(itemsPayload);
+      const { error: itemsError } = await supabase
+        .from('presupuesto_items')
+        .upsert(itemsPayload, { onConflict: 'id' });
       const itemsServiceError = handleSupabaseError(itemsError);
       if (itemsServiceError) throw itemsServiceError;
     }
+
+    // 3) Recién ahora se borran solo las líneas que el usuario quitó, con error chequeado.
+    const aBorrar = [...idsExistentes].filter(idItem => !idsQuedan.has(idItem));
+    if (aBorrar.length) {
+      const { error: deleteError } = await supabase
+        .from('presupuesto_items')
+        .delete()
+        .in('id', aBorrar)
+        .eq('presupuesto_id', id);
+      const deleteServiceError = handleSupabaseError(deleteError);
+      if (deleteServiceError) throw deleteServiceError;
+    }
   }
 
-  return mapPresupuestoRow(data, items || []);
+  return mapPresupuestoRow(data, uiItemsToRows(items));
 }
 
 export async function deletePresupuesto(id) {
