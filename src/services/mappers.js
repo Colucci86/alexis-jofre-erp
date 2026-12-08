@@ -1,14 +1,18 @@
 /** Convierte snake_case de Postgres a camelCase del frontend */
 
+import { parseFotos } from '../utils/bitacoraFotos';
+
 export function mapBitacoraRow(row) {
   if (!row) return null;
+  const fotos = parseFotos(row.foto_url);
   return {
     id: row.id,
     fecha: row.fecha,
     tipo: row.tipo,
     descripcion: row.descripcion,
     usuario: row.usuario_nombre || row.usuario || 'Sistema',
-    fotoUrl: row.foto_url || '',
+    fotoUrl: fotos[0] || '',
+    fotos,
     createdAt: row.created_at || row.fecha || null,
   };
 }

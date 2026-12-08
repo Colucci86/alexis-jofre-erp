@@ -15,8 +15,24 @@ import * as agendaApi from '../services/agendaService';
 import * as configApi from '../services/configService';
 import * as bitacoraApi from '../services/bitacoraService';
 import { ServiceError } from '../services/errors';
+import { getFotos } from '../utils/bitacoraFotos';
 
 const AppContext = createContext();
+
+/** Fotos de una entrada en modo local (soporta legacy solo-fotoUrl). */
+function normalizeFotos(entry) {
+  return getFotos(entry || {});
+}
+
+/** Merge de cambios de edición respetando el array de fotos (o su ausencia). */
+function mergeFotosEntrada(entry, cambios) {
+  const merged = { ...entry, ...cambios };
+  if (cambios && (cambios.fotos !== undefined || cambios.fotoUrl !== undefined)) {
+    merged.fotos = getFotos({ fotos: cambios.fotos, fotoUrl: cambios.fotoUrl });
+    merged.fotoUrl = merged.fotos[0] || '';
+  }
+  return merged;
+}
 
 // ─── Safe localStorage helpers ──────────────────────────────────────────────
 
@@ -36,6 +52,20 @@ function safeGetItem(key, fallback) {
   } catch (e) {
     console.warn(`[AppContext] Error leyendo localStorage key "${key}". Usando datos iniciales.`, e);
     return fallback;
+  }
+}
+
+/**
+ * Escribe en localStorage sin romper la app si la cuota está llena
+ * (p. ej. con varias fotos en modo local). Los datos siguen vivos en memoria.
+ */
+function safeSetItem(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (e) {
+    console.warn(`[AppContext] No se pudo guardar "${key}" en localStorage (¿cuota llena?). Los cambios siguen en memoria.`, e);
+    return false;
   }
 }
 
@@ -256,16 +286,16 @@ export const AppProvider = ({ children }) => {
   const [dataError, setDataError] = useState(null);
 
   const persistLocal = !remote;
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_config', JSON.stringify(config)); }, [config, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_clientes', JSON.stringify(clientes)); }, [clientes, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_proveedores', JSON.stringify(proveedores)); }, [proveedores, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_tecnicos', JSON.stringify(tecnicos)); }, [tecnicos, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_productos', JSON.stringify(productos)); }, [productos, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_servicios', JSON.stringify(servicios)); }, [servicios, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_presupuestos', JSON.stringify(presupuestos)); }, [presupuestos, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_obras', JSON.stringify(obras)); }, [obras, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_cobros', JSON.stringify(cobros)); }, [cobros, persistLocal]);
-  useEffect(() => { if (persistLocal) localStorage.setItem('aj_agenda', JSON.stringify(agenda)); }, [agenda, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_config', JSON.stringify(config)); }, [config, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_clientes', JSON.stringify(clientes)); }, [clientes, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_proveedores', JSON.stringify(proveedores)); }, [proveedores, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_tecnicos', JSON.stringify(tecnicos)); }, [tecnicos, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_productos', JSON.stringify(productos)); }, [productos, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_servicios', JSON.stringify(servicios)); }, [servicios, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_presupuestos', JSON.stringify(presupuestos)); }, [presupuestos, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_obras', JSON.stringify(obras)); }, [obras, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_cobros', JSON.stringify(cobros)); }, [cobros, persistLocal]);
+  useEffect(() => { if (persistLocal) safeSetItem('aj_agenda', JSON.stringify(agenda)); }, [agenda, persistLocal]);
 
   useEffect(() => {
     if (!remote) {
@@ -371,6 +401,7 @@ export const AppProvider = ({ children }) => {
       await loadRemote();
       return;
     }
+    const fotos = normalizeFotos(entry);
     setClientes(prev => prev.map(c => {
       if (c.id === clienteId) {
         return {
@@ -381,7 +412,9 @@ export const AppProvider = ({ children }) => {
               fecha: new Date().toISOString(),
               createdAt: new Date().toISOString(),
               usuario: config.titular,
-              ...entry
+              ...entry,
+              fotos,
+              fotoUrl: fotos[0] || '',
             },
             ...(c.bitacora || [])
           ]
@@ -675,6 +708,7 @@ export const AppProvider = ({ children }) => {
       await loadRemote();
       return;
     }
+    const fotos = normalizeFotos(entry);
     setObras(prev => prev.map(o => {
       if (o.id !== obraId) return o;
       return {
@@ -686,6 +720,8 @@ export const AppProvider = ({ children }) => {
             createdAt: new Date().toISOString(),
             usuario: config.titular,
             ...entry,
+            fotos,
+            fotoUrl: fotos[0] || '',
           },
           ...(o.bitacora || []),
         ],
@@ -713,14 +749,14 @@ export const AppProvider = ({ children }) => {
     if (scope === 'cliente') {
       setClientes(prev => prev.map(c => {
         if (c.id !== entityId) return c;
-        return { ...c, bitacora: (c.bitacora || []).map(b => b.id === entryId ? { ...b, ...cambios } : b) };
+        return { ...c, bitacora: (c.bitacora || []).map(b => b.id === entryId ? mergeFotosEntrada(b, cambios) : b) };
       }));
       return;
     }
     if (scope === 'obra') {
       setObras(prev => prev.map(o => {
         if (o.id !== entityId) return o;
-        return { ...o, bitacora: (o.bitacora || []).map(b => b.id === entryId ? { ...b, ...cambios } : b) };
+        return { ...o, bitacora: (o.bitacora || []).map(b => b.id === entryId ? mergeFotosEntrada(b, cambios) : b) };
       }));
     }
   };

@@ -1,5 +1,6 @@
 import { getSupabaseOrThrow } from '../lib/supabase';
 import { handleSupabaseError } from './errors';
+import { serializeFotos } from '../utils/bitacoraFotos';
 import {
   mapObraRow, mapObraToDb, mapObraMaterialRow, mapCobroAsPagoRow,
 } from './mappers';
@@ -133,7 +134,7 @@ export async function addObraBitacora(obraId, entry, usuarioNombre) {
     entidad_id: obraId,
     tipo: entry.tipo,
     descripcion: entry.descripcion,
-    foto_url: entry.fotoUrl || null,
+    foto_url: serializeFotos(entry.fotos ?? (entry.fotoUrl ? [entry.fotoUrl] : [])),
     usuario_nombre: usuarioNombre,
     ...(entry.fecha ? { fecha: entry.fecha } : {}),
   });

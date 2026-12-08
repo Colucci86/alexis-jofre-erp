@@ -1,6 +1,7 @@
 import { getSupabaseOrThrow } from '../lib/supabase';
 import { handleSupabaseError } from './errors';
 import { mapClienteToDb } from './mappers';
+import { serializeFotos } from '../utils/bitacoraFotos';
 
 function newId() {
   return crypto.randomUUID();
@@ -328,7 +329,7 @@ export async function importLocalSnapshot(snapshot, { allowIfRemoteHasData = fal
         entidad_id: ids.clientes.get(c.id),
         tipo: b.tipo,
         descripcion: b.descripcion,
-        foto_url: b.fotoUrl || null,
+        foto_url: serializeFotos(b.fotos ?? (b.fotoUrl ? [b.fotoUrl] : [])),
         usuario_nombre: b.usuario || 'Migración',
         fecha: b.fecha || new Date().toISOString(),
       });
@@ -341,7 +342,7 @@ export async function importLocalSnapshot(snapshot, { allowIfRemoteHasData = fal
         entidad_id: ids.obras.get(o.id),
         tipo: b.tipo,
         descripcion: b.descripcion,
-        foto_url: b.fotoUrl || null,
+        foto_url: serializeFotos(b.fotos ?? (b.fotoUrl ? [b.fotoUrl] : [])),
         usuario_nombre: b.usuario || 'Migración',
         fecha: b.fecha || new Date().toISOString(),
       });

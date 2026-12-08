@@ -1,4 +1,7 @@
 const puppeteer = require('puppeteer-core');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const BASE = process.env.BASE_URL || 'http://localhost:5180';
@@ -187,6 +190,40 @@ async function setReactInput(page, selector, value) {
     `Obras: bitácora con fecha/hora/foto y edición de entrada (fecha=${bitacoraHas.fecha}, hora=${bitacoraHas.hora}, foto=${bitacoraHas.foto}, lapices=${bitacoraHas.lapices})`);
   const hasEliminarObra = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Eliminar Obra')));
   log(hasEliminarObra, 'Obras: botón Eliminar Obra presente en el detalle');
+
+  // ── B3. Obras: subida de MÚLTIPLES fotos en bitácora ──
+  const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const tmpDir = os.tmpdir();
+  const foto1 = path.join(tmpDir, `bitacora-test-1-${Date.now()}.png`);
+  const foto2 = path.join(tmpDir, `bitacora-test-2-${Date.now()}.png`);
+  fs.writeFileSync(foto1, Buffer.from(PNG_B64, 'base64'));
+  fs.writeFileSync(foto2, Buffer.from(PNG_B64, 'base64'));
+
+  const fileInput = await page.$('input[type="file"][multiple]');
+  let thumbsOk = false;
+  if (fileInput) {
+    await fileInput.uploadFile(foto1, foto2);
+    try {
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('img')].filter((i) => i.alt && i.alt.startsWith('Foto ')).length >= 2
+      , { timeout: 15000 });
+      thumbsOk = true;
+    } catch { /* se evalúa abajo */ }
+  }
+  log(!!fileInput && thumbsOk, `Obras: input multiple acepta 2 fotos y muestra 2 miniaturas (input=${!!fileInput}, thumbs=${thumbsOk})`);
+
+  await setReactInput(page, 'input[placeholder="Registra una nueva actualización de la visita..."]', 'Nota con varias fotos');
+  await sleep(200);
+  await clickButtonContaining(page, 'Registrar nota');
+  let galeriaOk = false;
+  try {
+    await page.waitForFunction(() =>
+      document.body.innerText.includes('Nota con varias fotos') &&
+      [...document.querySelectorAll('img')].filter((i) => i.alt && i.alt.startsWith('Adjunto ')).length >= 2
+    , { timeout: 15000 });
+    galeriaOk = true;
+  } catch { /* se evalúa abajo */ }
+  log(galeriaOk, `Obras: entrada guardada muestra galería con 2 fotos (galeria=${galeriaOk})`);
 
   // ── C. Presupuestos: validación Efectivo + Canje = subtotal ──
   await clickNav(page, 'Presupuestos');

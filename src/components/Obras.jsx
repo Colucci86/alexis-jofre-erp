@@ -22,7 +22,8 @@ import {
   Pencil,
   Upload
 } from 'lucide-react';
-import { subirFotoBitacora } from '../services/fotoService';
+import { subirFotosBitacora } from '../services/fotoService';
+import { getFotos } from '../utils/bitacoraFotos';
 import PlanoObra from './obras/PlanoObra';
 
 /** Devuelve la cadena YYYY-MM-DD de una fecha local (sin conversión UTC) */
@@ -81,32 +82,63 @@ export default function Obras() {
   const [manualHora, setManualHora] = useState(
     () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   );
-  const [manualFoto, setManualFoto] = useState('');
+  const [manualFotos, setManualFotos] = useState([]);
+  const [manualLink, setManualLink] = useState('');
 
   // Edit existing bitacora entry state
   const [editingEntryId, setEditingEntryId] = useState(null);
   const [editEntryData, setEditEntryData] = useState({ fecha: '', hora: '' });
+  const [editEntryFotos, setEditEntryFotos] = useState([]);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [progresoFotos, setProgresoFotos] = useState('');
   const [fotoError, setFotoError] = useState('');
 
-  const handleFotoManual = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  /** Sube uno o varios archivos en secuencia y los agrega a la lista indicada. */
+  const uploadFotosBitacora = async (files, setFotos) => {
+    if (!files?.length) return;
     setFotoError('');
     setSubiendoFoto(true);
     try {
-      const url = await subirFotoBitacora(file, {
-        entidadTipo: 'obra',
-        entidadId: selectedObra?.id,
-      });
-      setManualFoto(url);
+      const { urls, errores } = await subirFotosBitacora(
+        files,
+        { entidadTipo: 'obra', entidadId: selectedObra?.id },
+        (i, n) => setProgresoFotos(`${i}/${n}`)
+      );
+      if (urls.length) setFotos(prev => [...prev, ...urls]);
+      if (errores.length) setFotoError(errores.join(' '));
     } catch (err) {
       setFotoError(err.message || 'No se pudo subir la foto.');
     } finally {
       setSubiendoFoto(false);
+      setProgresoFotos('');
     }
   };
+
+  const handleFotosManual = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    uploadFotosBitacora(files, setManualFotos);
+  };
+
+  const handleFotosEdicion = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    uploadFotosBitacora(files, setEditEntryFotos);
+  };
+
+  const handleAgregarLink = () => {
+    const link = manualLink.trim();
+    if (!link) return;
+    if (!/^https?:\/\//i.test(link)) {
+      setFotoError('El link debe empezar con http:// o https://');
+      return;
+    }
+    setFotoError('');
+    setManualFotos(prev => [...prev, link]);
+    setManualLink('');
+  };
+
+  const quitarFotoDe = (setFotos, idx) => setFotos(prev => prev.filter((_, i) => i !== idx));
 
   // Keep selectedObra synced with obras state
   useEffect(() => {
@@ -227,10 +259,13 @@ export default function Obras() {
         tipo: 'Nota Manual',
         descripcion: manualNote,
         fecha: fechaISO,
-        fotoUrl: manualFoto,
+        fotos: manualFotos,
+        fotoUrl: manualFotos[0] || '',
       });
       setManualNote('');
-      setManualFoto('');
+      setManualFotos([]);
+      setManualLink('');
+      setFotoError('');
       setManualFecha(toLocalDateString());
       setManualHora(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
@@ -251,6 +286,8 @@ export default function Obras() {
 
   const startEditEntry = (b) => {
     setEditingEntryId(b.id);
+    setFotoError('');
+    setEditEntryFotos(getFotos(b));
     const d = new Date(b.fecha);
     if (Number.isNaN(d.getTime())) {
       setEditEntryData({ fecha: toLocalDateString(), hora: '00:00' });
@@ -265,7 +302,10 @@ export default function Obras() {
   const handleSaveEntryEdit = async (b) => {
     const fechaISO = new Date(`${editEntryData.fecha}T${editEntryData.hora || '00:00'}:00`).toISOString();
     try {
-      await updateBitacoraEntrada('obra', selectedObra.id, b.id, { fecha: fechaISO });
+      await updateBitacoraEntrada('obra', selectedObra.id, b.id, {
+        fecha: fechaISO,
+        fotos: editEntryFotos,
+      });
       setEditingEntryId(null);
     } catch (err) {
       alert(err.message || 'No se pudo actualizar la entrada.');
@@ -616,7 +656,7 @@ export default function Obras() {
               {activeSubTab === 'Bitácora de Progreso' && (
                 <div className="space-y-6">
                   {/* Manual entry note */}
-                  <form onSubmit={handleAddManualNote} className="bg-[#111827]/40 rounded-xl border border-[#334155] p-3 space-y-3">
+                  <form onSubmit={handleAddManualNote} noValidate className="bg-[#111827]/40 rounded-xl border border-[#334155] p-3 space-y-3">
                     <input
                       type="text"
                       placeholder="Registra una nueva actualización de la visita..."
@@ -654,43 +694,59 @@ export default function Obras() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-1">Foto / Adjunto (opcional)</label>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-1">Fotos / Adjuntos (opcional)</label>
                       <div className="flex items-center gap-2">
                         <label className={`flex items-center justify-center gap-2 flex-1 bg-[#0F1729] hover:bg-[#16223F] border border-[#334155] text-white font-semibold py-2 rounded-lg text-xs transition-colors cursor-pointer ${subiendoFoto ? 'opacity-60 pointer-events-none' : ''}`}>
                           <Upload className="w-3.5 h-3.5 text-blue-400" />
-                          {subiendoFoto ? 'Subiendo...' : (manualFoto ? 'Cambiar foto' : 'Subir foto')}
+                          {subiendoFoto
+                            ? `Subiendo ${progresoFotos || ''}...`
+                            : (manualFotos.length ? `Agregar fotos (${manualFotos.length})` : 'Subir fotos')}
                           <input
                             type="file"
                             accept="image/*"
+                            multiple
                             className="hidden"
-                            onChange={handleFotoManual}
+                            onChange={handleFotosManual}
                           />
                         </label>
-                        {manualFoto && (
-                          <button
-                            type="button"
-                            onClick={() => { setManualFoto(''); setFotoError(''); }}
-                            title="Quitar foto"
-                            className="p-2 text-gray-400 hover:text-red-400"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
                       </div>
-                      <input
-                        type="text"
-                        placeholder="…o pegá un link (https://...)"
-                        value={manualFoto}
-                        onChange={(e) => setManualFoto(e.target.value)}
-                        className="mt-2 w-full bg-[#0F1729] border border-[#334155] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
-                      />
-                      {fotoError && <p className="mt-1 text-[10px] text-red-400">{fotoError}</p>}
-                      {manualFoto && !fotoError && (
-                        <img
-                          src={manualFoto}
-                          alt="Vista previa"
-                          className="mt-2 max-h-32 rounded-lg border border-[#334155] object-cover"
+                      <div className="flex gap-2 mt-2">
+                        <input
+                          type="url"
+                          placeholder="…o pegá un link (https://...)"
+                          value={manualLink}
+                          onChange={(e) => setManualLink(e.target.value)}
+                          className="flex-1 bg-[#0F1729] border border-[#334155] rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
                         />
+                        <button
+                          type="button"
+                          onClick={handleAgregarLink}
+                          className="px-3 py-2 bg-[#16223F] hover:bg-[#1e293b] border border-[#334155] rounded-lg text-xs font-bold text-white"
+                        >
+                          Agregar
+                        </button>
+                      </div>
+                      {fotoError && <p className="mt-1 text-[10px] text-red-400">{fotoError}</p>}
+                      {manualFotos.length > 0 && (
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          {manualFotos.map((url, idx) => (
+                            <div key={`${url}-${idx}`} className="relative">
+                              <img
+                                src={url}
+                                alt={`Foto ${idx + 1}`}
+                                className="w-full h-20 object-cover rounded-lg border border-[#334155]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => quitarFotoDe(setManualFotos, idx)}
+                                title="Quitar foto"
+                                className="absolute top-1 right-1 p-0.5 bg-black/60 rounded text-gray-300 hover:text-red-400"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </form>
@@ -744,19 +800,54 @@ export default function Obras() {
                             )}
                           </div>
                           <p className="text-gray-300 leading-normal">{b.descripcion}</p>
-                          {b.fotoUrl && (
-                            <a
-                              href={b.fotoUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="mt-2 block"
-                            >
-                              <img
-                                src={b.fotoUrl}
-                                alt="Adjunto de la visita"
-                                className="max-h-40 rounded-lg border border-[#334155] object-cover"
-                              />
-                            </a>
+                          {editingEntryId === b.id ? (
+                            <div className="mt-2 pt-2 border-t border-[#334155] space-y-2">
+                              {editEntryFotos.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {editEntryFotos.map((url, idx) => (
+                                    <div key={`${url}-${idx}`} className="relative">
+                                      <img
+                                        src={url}
+                                        alt={`Foto ${idx + 1}`}
+                                        className="h-16 w-16 object-cover rounded border border-[#334155]"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => quitarFotoDe(setEditEntryFotos, idx)}
+                                        title="Quitar foto"
+                                        className="absolute top-0.5 right-0.5 p-0.5 bg-black/60 rounded text-gray-300 hover:text-red-400"
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              <label className={`inline-flex items-center gap-1.5 text-[10px] font-semibold text-blue-400 cursor-pointer ${subiendoFoto ? 'opacity-60 pointer-events-none' : ''}`}>
+                                <Upload className="w-3 h-3" />
+                                {subiendoFoto ? `Subiendo ${progresoFotos || ''}...` : 'Agregar fotos'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  className="hidden"
+                                  onChange={handleFotosEdicion}
+                                />
+                              </label>
+                              {fotoError && <p className="text-[10px] text-red-400">{fotoError}</p>}
+                            </div>
+                          ) : getFotos(b).length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {getFotos(b).map((url, idx) => (
+                                <a key={`${url}-${idx}`} href={url} target="_blank" rel="noreferrer">
+                                  <img
+                                    src={url}
+                                    alt={`Adjunto ${idx + 1}`}
+                                    className="max-h-40 rounded-lg border border-[#334155] object-cover"
+                                  />
+                                </a>
+                              ))}
+                            </div>
                           )}
                           <p className="text-[9px] text-gray-500 text-right mt-1">Registró: {b.usuario}</p>
                         </div>

@@ -20,7 +20,8 @@ import {
   Calendar,
   Upload
 } from 'lucide-react';
-import { subirFotoBitacora } from '../services/fotoService';
+import { subirFotosBitacora } from '../services/fotoService';
+import { getFotos } from '../utils/bitacoraFotos';
 
 /** Devuelve la cadena YYYY-MM-DD de una fecha local (sin conversión UTC) */
 function toLocalDateString(date = new Date()) {
@@ -64,8 +65,9 @@ export default function Clientes() {
   const [newBitacoraEntry, setNewBitacoraEntry] = useState({
     tipo: 'Nota Manual',
     descripcion: '',
-    fotoUrl: ''
+    fotos: []
   });
+  const [fotoLink, setFotoLink] = useState('');
   const [bitacoraFecha, setBitacoraFecha] = useState(toLocalDateString());
   const [bitacoraHora, setBitacoraHora] = useState(
     () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -74,27 +76,59 @@ export default function Clientes() {
   // Edit existing bitacora entry state
   const [editingBitacoraId, setEditingBitacoraId] = useState(null);
   const [editBitacoraData, setEditBitacoraData] = useState({ fecha: '', hora: '' });
+  const [editBitacoraFotos, setEditBitacoraFotos] = useState([]);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [progresoFotos, setProgresoFotos] = useState('');
   const [fotoError, setFotoError] = useState('');
 
-  const handleFotoBitacora = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  /** Sube uno o varios archivos en secuencia y los agrega a la lista indicada. */
+  const uploadFotosBitacora = async (files, setFotos) => {
+    if (!files?.length) return;
     setFotoError('');
     setSubiendoFoto(true);
     try {
-      const url = await subirFotoBitacora(file, {
-        entidadTipo: 'cliente',
-        entidadId: selectedCliente?.id,
-      });
-      setNewBitacoraEntry(prev => ({ ...prev, fotoUrl: url }));
+      const { urls, errores } = await subirFotosBitacora(
+        files,
+        { entidadTipo: 'cliente', entidadId: selectedCliente?.id },
+        (i, n) => setProgresoFotos(`${i}/${n}`)
+      );
+      if (urls.length) setFotos(prev => [...prev, ...urls]);
+      if (errores.length) setFotoError(errores.join(' '));
     } catch (err) {
       setFotoError(err.message || 'No se pudo subir la foto.');
     } finally {
       setSubiendoFoto(false);
+      setProgresoFotos('');
     }
   };
+
+  const handleFotosBitacora = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    uploadFotosBitacora(files, (updater) =>
+      setNewBitacoraEntry(prev => ({ ...prev, fotos: typeof updater === 'function' ? updater(prev.fotos || []) : updater }))
+    );
+  };
+
+  const handleFotosEdicion = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    uploadFotosBitacora(files, setEditBitacoraFotos);
+  };
+
+  const handleAgregarLink = () => {
+    const link = fotoLink.trim();
+    if (!link) return;
+    if (!/^https?:\/\//i.test(link)) {
+      setFotoError('El link debe empezar con http:// o https://');
+      return;
+    }
+    setFotoError('');
+    setNewBitacoraEntry(prev => ({ ...prev, fotos: [...(prev.fotos || []), link] }));
+    setFotoLink('');
+  };
+
+  const quitarFotoDe = (setFotos, idx) => setFotos(prev => prev.filter((_, i) => i !== idx));
 
   useEffect(() => {
     if (!selectedCliente) return;
@@ -168,17 +202,21 @@ export default function Clientes() {
     const fechaISO = new Date(`${bitacoraFecha}T${bitacoraHora || '00:00'}:00`).toISOString();
 
     try {
+      const fotos = newBitacoraEntry.fotos || [];
       await addClienteBitacora(selectedCliente.id, {
         tipo: newBitacoraEntry.tipo,
         descripcion: newBitacoraEntry.descripcion,
-        fotoUrl: newBitacoraEntry.fotoUrl,
+        fotos,
+        fotoUrl: fotos[0] || '',
         fecha: fechaISO
       });
       setNewBitacoraEntry({
         tipo: 'Nota Manual',
         descripcion: '',
-        fotoUrl: ''
+        fotos: []
       });
+      setFotoLink('');
+      setFotoError('');
     } catch (err) {
       alert(err.message || 'No se pudo agregar la nota.');
     }
@@ -186,6 +224,8 @@ export default function Clientes() {
 
   const startEditEntry = (b) => {
     setEditingBitacoraId(b.id);
+    setFotoError('');
+    setEditBitacoraFotos(getFotos(b));
     const d = new Date(b.fecha);
     if (Number.isNaN(d.getTime())) {
       setEditBitacoraData({ fecha: toLocalDateString(), hora: '00:00' });
@@ -200,7 +240,10 @@ export default function Clientes() {
   const handleSaveEntryEdit = async (b) => {
     const fechaISO = new Date(`${editBitacoraData.fecha}T${editBitacoraData.hora || '00:00'}:00`).toISOString();
     try {
-      await updateBitacoraEntrada('cliente', selectedCliente.id, b.id, { fecha: fechaISO });
+      await updateBitacoraEntrada('cliente', selectedCliente.id, b.id, {
+        fecha: fechaISO,
+        fotos: editBitacoraFotos,
+      });
       setEditingBitacoraId(null);
     } catch (err) {
       alert(err.message || 'No se pudo actualizar la entrada.');
@@ -513,7 +556,7 @@ export default function Clientes() {
               {activeTab === 'Bitácora' && (
                 <div className="space-y-6">
                   {/* Bitacora load form (Layout like Abelito) */}
-                  <form onSubmit={handleAddBitacora} className="bg-[#111827] p-4 rounded-xl border border-[#334155] space-y-4">
+                  <form onSubmit={handleAddBitacora} noValidate className="bg-[#111827] p-4 rounded-xl border border-[#334155] space-y-4">
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400">Registrar Entrada en Bitácora</h4>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -557,43 +600,59 @@ export default function Clientes() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">Foto / Adjunto (opcional)</label>
+                        <label className="block text-[11px] font-semibold text-gray-400 mb-1">Fotos / Adjuntos (opcional)</label>
                         <div className="flex items-center gap-2">
                           <label className={`flex items-center justify-center gap-2 flex-1 bg-[#0F1729] hover:bg-[#16223F] border border-[#334155] text-white font-semibold py-2 rounded-lg text-xs transition-colors cursor-pointer ${subiendoFoto ? 'opacity-60 pointer-events-none' : ''}`}>
                             <Upload className="w-3.5 h-3.5 text-blue-400" />
-                            {subiendoFoto ? 'Subiendo...' : (newBitacoraEntry.fotoUrl ? 'Cambiar foto' : 'Subir foto')}
+                            {subiendoFoto
+                              ? `Subiendo ${progresoFotos || ''}...`
+                              : ((newBitacoraEntry.fotos || []).length ? `Agregar fotos (${newBitacoraEntry.fotos.length})` : 'Subir fotos')}
                             <input
                               type="file"
                               accept="image/*"
+                              multiple
                               className="hidden"
-                              onChange={handleFotoBitacora}
+                              onChange={handleFotosBitacora}
                             />
                           </label>
-                          {newBitacoraEntry.fotoUrl && (
-                            <button
-                              type="button"
-                              onClick={() => { setNewBitacoraEntry(prev => ({ ...prev, fotoUrl: '' })); setFotoError(''); }}
-                              title="Quitar foto"
-                              className="p-2 text-gray-400 hover:text-red-400"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          )}
                         </div>
-                        <input
-                          type="text"
-                          placeholder="…o pegá un link (https://...)"
-                          value={newBitacoraEntry.fotoUrl}
-                          onChange={(e) => setNewBitacoraEntry(prev => ({ ...prev, fotoUrl: e.target.value }))}
-                          className="mt-2 w-full bg-[#0F1729] border border-[#334155] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                        />
-                        {fotoError && <p className="mt-1 text-[11px] text-red-400">{fotoError}</p>}
-                        {newBitacoraEntry.fotoUrl && !fotoError && (
-                          <img
-                            src={newBitacoraEntry.fotoUrl}
-                            alt="Vista previa"
-                            className="mt-2 max-h-32 rounded-lg border border-[#334155] object-cover"
+                        <div className="flex gap-2 mt-2">
+                          <input
+                            type="url"
+                            placeholder="…o pegá un link (https://...)"
+                            value={fotoLink}
+                            onChange={(e) => setFotoLink(e.target.value)}
+                            className="flex-1 bg-[#0F1729] border border-[#334155] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                           />
+                          <button
+                            type="button"
+                            onClick={handleAgregarLink}
+                            className="px-3 py-2 bg-[#16223F] hover:bg-[#1e293b] border border-[#334155] rounded-lg text-xs font-bold text-white"
+                          >
+                            Agregar
+                          </button>
+                        </div>
+                        {fotoError && <p className="mt-1 text-[11px] text-red-400">{fotoError}</p>}
+                        {(newBitacoraEntry.fotos || []).length > 0 && (
+                          <div className="mt-2 grid grid-cols-3 gap-2">
+                            {newBitacoraEntry.fotos.map((url, idx) => (
+                              <div key={`${url}-${idx}`} className="relative">
+                                <img
+                                  src={url}
+                                  alt={`Foto ${idx + 1}`}
+                                  className="w-full h-20 object-cover rounded-lg border border-[#334155]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setNewBitacoraEntry(prev => ({ ...prev, fotos: (prev.fotos || []).filter((_, i) => i !== idx) }))}
+                                  title="Quitar foto"
+                                  className="absolute top-1 right-1 p-0.5 bg-black/60 rounded text-gray-300 hover:text-red-400"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -672,9 +731,55 @@ export default function Clientes() {
                               )}
                             </div>
                             <p className="text-xs text-gray-200 mt-2">{b.descripcion}</p>
-                            {b.fotoUrl && (
-                              <div className="mt-3 rounded border border-gray-700 overflow-hidden max-w-[200px]">
-                                <img src={b.fotoUrl} alt="Adjunto" className="w-full h-auto object-cover" />
+                            {editingBitacoraId === b.id ? (
+                              <div className="mt-2 pt-2 border-t border-[#334155] space-y-2">
+                                {editBitacoraFotos.length > 0 && (
+                                  <div className="flex flex-wrap gap-2">
+                                    {editBitacoraFotos.map((url, idx) => (
+                                      <div key={`${url}-${idx}`} className="relative">
+                                        <img
+                                          src={url}
+                                          alt={`Foto ${idx + 1}`}
+                                          className="h-16 w-16 object-cover rounded border border-[#334155]"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => quitarFotoDe(setEditBitacoraFotos, idx)}
+                                          title="Quitar foto"
+                                          className="absolute top-0.5 right-0.5 p-0.5 bg-black/60 rounded text-gray-300 hover:text-red-400"
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                <label className={`inline-flex items-center gap-1.5 text-[10px] font-semibold text-blue-400 cursor-pointer ${subiendoFoto ? 'opacity-60 pointer-events-none' : ''}`}>
+                                  <Upload className="w-3 h-3" />
+                                  {subiendoFoto ? `Subiendo ${progresoFotos || ''}...` : 'Agregar fotos'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    className="hidden"
+                                    onChange={handleFotosEdicion}
+                                  />
+                                </label>
+                                {fotoError && <p className="text-[10px] text-red-400">{fotoError}</p>}
+                              </div>
+                            ) : getFotos(b).length > 0 && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {getFotos(b).map((url, idx) => (
+                                  <a
+                                    key={`${url}-${idx}`}
+                                    href={url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="block rounded border border-gray-700 overflow-hidden max-w-[200px]"
+                                  >
+                                    <img src={url} alt={`Adjunto ${idx + 1}`} className="w-full h-auto object-cover" />
+                                  </a>
+                                ))}
                               </div>
                             )}
                             <div className="text-[9px] text-gray-500 text-right mt-1.5">Reg: {b.usuario || 'Alexis Jofré'}</div>

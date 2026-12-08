@@ -1,5 +1,6 @@
 import { getSupabaseOrThrow } from '../lib/supabase';
 import { handleSupabaseError } from './errors';
+import { serializeFotos } from '../utils/bitacoraFotos';
 
 /**
  * Actualiza campos de una entrada de bitácora (fecha/hora del evento, tipo,
@@ -11,7 +12,8 @@ export async function updateBitacoraEntrada(id, cambios) {
   if (cambios.fecha !== undefined) payload.fecha = cambios.fecha;
   if (cambios.tipo !== undefined) payload.tipo = cambios.tipo;
   if (cambios.descripcion !== undefined) payload.descripcion = cambios.descripcion;
-  if (cambios.fotoUrl !== undefined) payload.foto_url = cambios.fotoUrl;
+  if (cambios.fotos !== undefined) payload.foto_url = serializeFotos(cambios.fotos);
+  else if (cambios.fotoUrl !== undefined) payload.foto_url = cambios.fotoUrl || null;
 
   if (Object.keys(payload).length === 0) return;
 
