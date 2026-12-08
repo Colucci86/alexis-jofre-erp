@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "npm run test:smoke && npm run test:verify",
     "test:smoke": "node tests/smoke.cjs",
-    "test:verify": "node tests/verify_corrections.cjs"
+    "test:verify": "node tests/verify_corrections.cjs",
+    "test:demo": "node tests/run-tests-demo.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",
