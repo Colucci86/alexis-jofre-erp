@@ -264,7 +264,8 @@ En una sesión anterior dijiste "dejalo asi" para la validación de presupuestos
 
 ## Integridad — nada borrado
 
-- `git diff --stat main..auditoria-segura` se muestra en la respuesta de cierre: **sin líneas `delete`** (solo adiciones y modificaciones; los archivos nuevos son `AUDITORIA.md`, la migración H1, `tests/run-tests-demo.cjs` y `.env.testdemo`).
+- `git diff --stat main..auditoria-segura`: **0 archivos eliminados** (14 archivos, todos agregados o modificados; sin ninguna línea `delete mode`). Las únicas líneas `-` del diff son reemplazos: el typo del README y las versiones viejas del `package-lock.json`.
+- Los archivos nuevos son `AUDITORIA.md`, `supabase/migrations/2026-12-08_rls_fix.sql`, `tests/run-tests-demo.cjs` y `.env.testdemo`.
 - El PDF `"Martin Colucci, Pia Leiva.pdf"` **restaurado** antes del respaldo.
 - `.env` / `.env.local` **nunca leídos ni modificados**.
 - Respaldo en disco: `../alexis-jofre-erp-BACKUP-20261208`.
