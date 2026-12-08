@@ -160,6 +160,20 @@ export default function PresupuestoDocumento({ presupuesto, cliente, config, cla
         </div>
       </div>
 
+      {/* Firmas */}
+      <div style={{ marginTop: '56px', display: 'flex', justifyContent: 'space-between', gap: '48px' }}>
+        <div style={{ width: '44%', textAlign: 'center' }}>
+          <div style={{ borderTop: '1px solid #333', paddingTop: '6px', fontSize: '13px', fontFamily: SANS }}>
+            Firma del cliente
+          </div>
+        </div>
+        <div style={{ width: '44%', textAlign: 'center' }}>
+          <div style={{ borderTop: '1px solid #333', paddingTop: '6px', fontSize: '13px', fontFamily: SANS }}>
+            {config?.titular || 'Alexis Jofré'}
+          </div>
+        </div>
+      </div>
+
       {/* Condiciones (al pie de la página, como en la referencia) */}
       <div className="text-[#333]" style={{ marginTop: 'auto', paddingTop: '40px', fontSize: '13.5px', lineHeight: '1.5' }}>
         {presupuesto?.observaciones ? (
