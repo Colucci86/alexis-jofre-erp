@@ -11,6 +11,11 @@
 --   6. migrations/006_tecnicos_tipo.sql
 --   7. migrations/007_obras_eliminacion_logica.sql
 --   8. migrations/008_bitacora_created_at.sql
+--   9. migrations/009_presupuesto_auto_numero.sql
+--  10. migrations/010_bitacora_fotos_bucket.sql
+--  11. migrations/011_presupuesto_numero_seq_sync.sql
+--  12. migrations/012_obra_planos.sql
+--  13. migrations/2026-12-08_rls_fix.sql  (política UPDATE de bitacora)
 --
 -- No pegues este archivo como único script: las migraciones están
 -- pensadas para aplicarse de forma incremental y segura.
@@ -18,7 +23,8 @@
 
 -- Tablas: usuarios, clientes, proveedores, tecnicos, productos,
 -- servicios, presupuestos, presupuesto_items, obras, obra_materiales,
--- cobros, agenda, bitacora, audit_log, migracion_local, configuracion.
+-- cobros, agenda, bitacora, audit_log, migracion_local, configuracion,
+-- obra_planos, obra_plano_puntos, obra_plano_eventos.
 --
 -- Roles (tabla public.usuarios, NO user_metadata):
 --   Administrador  → acceso completo
