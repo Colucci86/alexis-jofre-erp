@@ -382,6 +382,94 @@ async function setReactInput(page, selector, value) {
     `Presupuestos: PDF generado con libs lazy (click=${pdfClicked}, consoleErr=${pdfConsoleErr}, alert="${alertMsg.slice(0, 40)}")`);
 
   // ── D. Cobros: borrado de transacciones ──
+  // ── D. Cobros: crear ingreso y reflejo en total/obra/dashboard (H13) ──
+  const parseMoney = (s) => Number(String(s || '').replace(/[^\d]/g, '')) || 0;
+  const readDashIngresos = () => page.evaluate(() => {
+    const p = [...document.querySelectorAll('p')].find(x => x.textContent.trim() === 'Ingresos Totales');
+    return p && p.nextElementSibling ? p.nextElementSibling.textContent : '';
+  });
+
+  await clickNav(page, 'Inicio');
+  await page.waitForFunction(BODY_CHECK('Ingresos Totales'), { timeout: 15000 });
+  const dashBefore = await readDashIngresos();
+
+  // Abrir la obra destino y leer "Pagado" antes del cobro
+  await clickNav(page, 'Obras');
+  await page.waitForFunction(BODY_CHECK('Obras'), { timeout: 15000 });
+  const obraNum = (worksList && worksList[0]) ? worksList[0] : '';
+  await page.evaluate((obra) => {
+    const h4 = [...document.querySelectorAll('h4')].find(h => h.textContent.includes(obra));
+    if (h4) h4.click();
+  }, obraNum);
+  await sleep(900);
+  const readPagado = () => page.evaluate(() => {
+    const p = [...document.querySelectorAll('p')].find(x => x.textContent.trim() === 'Pagado');
+    return p && p.nextElementSibling ? p.nextElementSibling.textContent : '';
+  });
+  const pagadoBefore = await readPagado();
+
+  await clickNav(page, 'Cobros');
+  await page.waitForFunction(BODY_CHECK('Cobros y Finanzas'), { timeout: 15000 });
+  const readTotalIngresos = () => page.evaluate(() => {
+    const label = [...document.querySelectorAll('p')].find(p => p.textContent.includes('Total Ingresos Registrados'));
+    return label && label.parentElement ? (label.parentElement.querySelector('h4')?.textContent || '') : '';
+  });
+  const totalBefore = await readTotalIngresos();
+
+  await clickButtonContaining(page, 'Nuevo Ingreso');
+  await sleep(700);
+  const concepto = 'CobroE2E' + Date.now();
+  const formOk = await page.evaluate(({ imp, obra }) => {
+    const form = [...document.querySelectorAll('form')].find(f => f.textContent.includes('Concepto / Glosa'));
+    if (!form) return false;
+    const num = form.querySelector('input[type="number"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(num, String(imp));
+    num.dispatchEvent(new Event('input', { bubbles: true }));
+    num.dispatchEvent(new Event('change', { bubbles: true }));
+    if (obra) {
+      const sel = [...form.querySelectorAll('select')].find(s =>
+        [...s.options].some(o => o.text.includes(obra))
+      );
+      if (sel) {
+        const opt = [...sel.options].find(o => o.text.includes(obra));
+        const setterS = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        setterS.call(sel, opt.value);
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+    return true;
+  }, { imp: 1000, obra: obraNum });
+  await setReactInput(page, 'input[placeholder="Ej: Pago de materiales eléctricos obra Colucci"]', concepto);
+  await clickButtonContaining(page, 'Guardar Registro');
+  await sleep(1000);
+
+  const rowOk = await page.evaluate((c) => document.body.innerText.includes(c), concepto);
+  const totalAfter = await readTotalIngresos();
+  const totalOk = parseMoney(totalAfter) === parseMoney(totalBefore) + 1000;
+  log(formOk && rowOk && totalOk,
+    `Cobros: ingreso creado, fila visible y total reflejado (${totalBefore} -> ${totalAfter}, form=${formOk})`);
+
+  // Reflejo en la obra (pestaña Resumen: Pagado) — delta exacto de +$1.000
+  await clickNav(page, 'Obras');
+  await page.waitForFunction(BODY_CHECK('Obras'), { timeout: 15000 });
+  await page.evaluate((obra) => {
+    const h4 = [...document.querySelectorAll('h4')].find(h => h.textContent.includes(obra));
+    if (h4) h4.click();
+  }, obraNum);
+  await sleep(900);
+  const pagadoAfter = await readPagado();
+  const obraPagadoOk = parseMoney(pagadoAfter) === parseMoney(pagadoBefore) + 1000;
+  log(obraPagadoOk, `Obras: Pagado refleja el cobro (${pagadoBefore} -> ${pagadoAfter})`);
+
+  // Reflejo en el dashboard (periodo "Este mes")
+  await clickNav(page, 'Inicio');
+  await page.waitForFunction(BODY_CHECK('Ingresos Totales'), { timeout: 15000 });
+  const dashAfter = await readDashIngresos();
+  const dashOk = parseMoney(dashAfter) === parseMoney(dashBefore) + 1000;
+  log(dashOk, `Dashboard: Ingresos Totales subió exactamente $1.000 (${dashBefore} -> ${dashAfter})`);
+
+  // ── D2. Cobros: borrado en UI ──
   await clickNav(page, 'Cobros');
   await page.waitForFunction(BODY_CHECK('Cobros y Finanzas'), { timeout: 15000 });
   const hasDeleteBtn = await page.evaluate(() => !!document.querySelector('button[title="Eliminar registro"]'));
