@@ -299,6 +299,20 @@ async function setReactInput(page, selector, value) {
   const savedOk = await page.evaluate(() => document.body.innerText.includes('PRESUPUESTO') || document.body.innerText.includes('Cant.'));
   log(savedOk, 'Presupuestos: wizard se cerró y muestra el detalle creado');
 
+  // ── C4. Presupuestos: editar un existente y guardar SIN alerta (H2) ──
+  alertSeen = false;
+  await clickButtonContaining(page, 'Editar');
+  await sleep(600);
+  await clickButtonContaining(page, 'Continuar'); // paso 1 → 2
+  await sleep(400);
+  await clickButtonContaining(page, 'Continuar'); // paso 2 → 3
+  await sleep(400);
+  await clickButtonContaining(page, 'Guardar Cambios');
+  await sleep(900);
+  const editWizardClosed = await page.evaluate(() => !document.body.innerText.includes('Desglose de Pago'));
+  log(!alertSeen && editWizardClosed,
+    `Presupuestos: edición existente guarda sin alerta (alert=${alertSeen}, wizardClosed=${editWizardClosed})`);
+
   // ── C3. Presupuestos: etiqueta Eliminar + categorías compartidas + consolidación ──
   const hasEliminarLabel = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent.trim().includes('Eliminar')));
   log(hasEliminarLabel, 'Presupuestos: botón Eliminar con etiqueta visible en el detalle');

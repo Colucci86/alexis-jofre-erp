@@ -152,24 +152,31 @@ export default function Presupuestos() {
     setIsCreating(true);
   };
 
-  /** Agrupa ítems con misma descripción y precio en una sola línea con cantidad total. */
+  /**
+   * Agrupa ítems con misma descripción y precio en una sola línea con cantidad total.
+   * Preserva el id original (para sincronizar sin borrar en la BD) y el total
+   * guardado (los totales redondeados a mano no se recalculan).
+   */
   const consolidateItems = (list) => {
     const out = [];
     (list || []).forEach(i => {
+      const cantidad = Number(i.cantidad || 1);
+      const precio = Number(i.precioUnitario || 0);
+      const total = Number(i.total || 0) || cantidad * precio;
       const existing = out.find(o =>
         o.descripcion === (i.descripcion || '') &&
-        Math.abs(Number(o.precioUnitario) - Number(i.precioUnitario)) < 0.01
+        Math.abs(Number(o.precioUnitario) - precio) < 0.01
       );
       if (existing) {
-        existing.cantidad = Number(existing.cantidad) + Number(i.cantidad || 1);
-        existing.total = existing.cantidad * existing.precioUnitario;
+        existing.cantidad = Number(existing.cantidad) + cantidad;
+        existing.total = Number(existing.total) + total;
       } else {
         out.push({
-          id: generateId(),
+          id: i.id || generateId(),
           descripcion: i.descripcion || '',
-          cantidad: Number(i.cantidad || 1),
-          precioUnitario: Number(i.precioUnitario || 0),
-          total: Number(i.cantidad || 1) * Number(i.precioUnitario || 0),
+          cantidad,
+          precioUnitario: precio,
+          total,
         });
       }
     });
@@ -237,6 +244,12 @@ export default function Presupuestos() {
       }
       return i;
     }));
+  };
+
+  /** Total por línea editable (override manual, p. ej. importes redondeados). */
+  const handleUpdateItemTotal = (itemId, total) => {
+    const valor = Math.max(0, Number(total) || 0);
+    setItems(prev => prev.map(i => (i.id === itemId ? { ...i, total: valor } : i)));
   };
 
   const calculateSubtotal = () => items.reduce((acc, curr) => acc + curr.total, 0);
@@ -714,8 +727,17 @@ export default function Presupuestos() {
                               <span className="text-[10px] text-gray-400">x ${Number(item.precioUnitario).toLocaleString('es-AR')}</span>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-bold text-white">${item.total.toLocaleString('es-AR')}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-gray-400 font-bold">$</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={item.total}
+                              onChange={(e) => handleUpdateItemTotal(item.id, e.target.value)}
+                              title="Total de la línea (editable)"
+                              className="w-20 bg-[#0F1729] border border-[#334155] rounded px-2 py-0.5 text-[10px] text-white font-bold focus:outline-none focus:border-blue-500"
+                            />
                             <button onClick={() => handleRemoveItem(item.id)} className="text-red-400 hover:text-red-300 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
                           </div>
                         </div>
