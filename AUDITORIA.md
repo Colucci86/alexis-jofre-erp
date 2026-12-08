@@ -227,7 +227,7 @@ Cada cambio pasó por `npm run build` + suite completa antes de su commit, en la
 | # | Commit | Qué se hizo | Estado |
 |---|---|---|---|
 | **H4** | `2441bbf` | `npm audit fix` (sin `--force`): dompurify 3.4.14 → **3.5.1** + bumps de parche/menor en el lockfile (sin cambios en `package.json`, sin mayores). | ✅ `npm audit --omit=dev` → **0 vulnerabilities** |
-| **H1** | `8e5711b` | Archivo nuevo `supabase/migrations/2026-12-08_rls_fix.sql`: `ENABLE ROW LEVEL SECURITY` (idempotente) + `CREATE POLICY bitacora_update` con la misma lógica de acceso que `bitacora_select`/`bitacora_insert`, dentro de bloque `DO` con chequeo de existencia. **Aditivo, no ejecutado.** | ⚠️ **Pendiente: correrlo vos en el SQL Editor de Supabase** |
+| **H1** | `8e5711b` | Archivo nuevo `supabase/migrations/2026-12-08_rls_fix.sql`: `ENABLE ROW LEVEL SECURITY` (idempotente) + `CREATE POLICY bitacora_update` con la misma lógica de acceso que `bitacora_select`/`bitacora_insert`, dentro de bloque `DO` con chequeo de existencia. **Aditivo, no ejecutado por el asistente.** | ✅ **Aplicado por el usuario en el SQL Editor de Supabase (2026-12-08)** |
 | **H9** | `4f2fc62` | `updatePresupuesto` ya no borra todo y reinserta: lee los ids existentes → **upsert** (update+insert en una pasada, con `onConflict`) → recién al final borra **solo** las líneas que el usuario quitó, con el error del delete chequeado. Si algo falla antes del delete, **las partidas originales quedan intactas**. Bonus: `create/update` devuelven los ítems mapeados correctamente (antes `precioUnitario` volvía en 0). | ✅ build + 22/22 + 33/33 |
 | **H2+H3** | `6b2f7bd` | `consolidateItems` ahora **preserva** el id original y el **total guardado** (no recalcula importes redondeados al abrir la edición); nuevo input **editable de Total por línea** (`handleUpdateItemTotal`); la validación Efectivo+Canje=subtotal se mantiene (creación bloquea como antes — test existente intacto). Test nuevo: editar presupuesto existente y guardar **sin alerta**. | ✅ build + tests (30/30 en ese momento) |
 | **H5** | `2c73dfb` | `shouldUseDemoAuth()` → en `PROD` devuelve `false` siempre (aunque falten las variables de entorno). | ✅ build + tests |
@@ -257,7 +257,7 @@ En una sesión anterior dijiste "dejalo asi" para la validación de presupuestos
 
 ## Qué quedó pendiente (decisiones tuyas)
 
-1. **🔴 Correr la migración H1 en Supabase** → `supabase/migrations/2026-12-08_rls_fix.sql` en el SQL Editor. Hasta que la corras, editar fecha/hora/fotos de bitácora seguirá fallando en producción.
+1. ~~**Correr la migración H1 en Supabase**~~ → **HECHO por el usuario (2026-12-08)**. La política `bitacora_update` ya está aplicada: editar fecha/hora/fotos de bitácora debería funcionar en producción.
 2. **Merge/push**: no hice merge a `main` ni push (queda para vos). Commits en `auditoria-segura`: `2441bbf`, `8e5711b`, `4f2fc62`, `6b2f7bd`, `2c73dfb`, `7061ce5`, `4fa7bd0`, `23a5bc4`, `b59e4b0`, `399d8ac`, `95f4d3d` (+ este informe).
 3. **Vulnerabilidades dev restantes (11)**: solo con `--force` (regla 5). Si algún día querés, se actualiza Vite/mayores en una ventana aparte.
 4. **H11 (buckets públicos)**: aceptado como está. Si cambiás de idea, es un proyecto aparte (URLs firmadas).
