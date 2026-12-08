@@ -17,7 +17,7 @@ Sistema web completo de gestión comercial y operacional para **Alexis Jofré - 
 
 1. **Clonar el repositorio y ubicar la carpeta**:
    ```bash
-   git clone <URL_DEL_REPOSITY>
+   git clone https://github.com/Colucci86/alexis-jofre-erp.git
    cd alexis-jofre-erp
    ```
 
