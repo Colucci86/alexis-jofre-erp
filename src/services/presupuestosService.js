@@ -54,9 +54,25 @@ export async function createPresupuesto(presupuesto) {
       precio_unitario: Number(item.precioUnitario || 0),
       total: Number(item.total || 0),
     }));
-    const { error: itemsError } = await supabase.from('presupuesto_items').insert(itemsPayload);
-    const itemsServiceError = handleSupabaseError(itemsError);
-    if (itemsServiceError) throw itemsServiceError;
+    try {
+      // defaultToNull: false → "Prefer: missing=default": el id lo genera la BD
+      // (si no, PostgREST lo setea en NULL y viola la clave primaria).
+      const { error: itemsError } = await supabase
+        .from('presupuesto_items')
+        .insert(itemsPayload, { defaultToNull: false });
+      const itemsServiceError = handleSupabaseError(itemsError);
+      if (itemsServiceError) throw itemsServiceError;
+    } catch (itemsError) {
+      // Limpieza best-effort: no dejar el encabezado sin partidas.
+      const { error: cleanupError } = await supabase
+        .from('presupuestos')
+        .delete()
+        .eq('id', data.id);
+      if (cleanupError) {
+        console.warn('[presupuestosService] No se pudo eliminar el encabezado huérfano:', cleanupError);
+      }
+      throw itemsError;
+    }
   }
 
   return mapPresupuestoRow(data, uiItemsToRows(items));
