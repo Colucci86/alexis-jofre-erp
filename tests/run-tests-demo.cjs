@@ -86,6 +86,8 @@ async function main() {
     let code = await run(process.execPath, ['tests/smoke.cjs']);
     if (code !== 0) process.exit(code);
     code = await run(process.execPath, ['tests/verify_corrections.cjs']);
+    if (code !== 0) process.exit(code);
+    code = await run(process.execPath, ['tests/update-presupuesto.test.cjs']);
     process.exit(code);
   } finally {
     if (server && !server.killed) server.kill();

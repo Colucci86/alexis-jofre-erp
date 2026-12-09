@@ -100,6 +100,9 @@ export async function updatePresupuesto(id, presupuesto) {
     const idsQuedan = new Set(items.map(i => i.id).filter(idItem => idsExistentes.has(idItem)));
 
     // 2) Upsert ANTES de borrar nada: si falla, las partidas originales siguen intactas.
+    // defaultToNull: false envía "Prefer: missing=default" → PostgREST usa el
+    // DEFAULT de la columna (uuid_generate_v4) para el id de las líneas nuevas,
+    // en vez de setearlo en NULL y violar la clave primaria.
     if (items.length) {
       const itemsPayload = items.map(item => ({
         ...(item.id && idsExistentes.has(item.id) ? { id: item.id } : {}),
@@ -111,7 +114,7 @@ export async function updatePresupuesto(id, presupuesto) {
       }));
       const { error: itemsError } = await supabase
         .from('presupuesto_items')
-        .upsert(itemsPayload, { onConflict: 'id' });
+        .upsert(itemsPayload, { onConflict: 'id', defaultToNull: false });
       const itemsServiceError = handleSupabaseError(itemsError);
       if (itemsServiceError) throw itemsServiceError;
     }
