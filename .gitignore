@@ -37,3 +37,6 @@ dist-ssr/
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Archivos privados (en el disco, fuera del seguimiento de git)
+_privado/

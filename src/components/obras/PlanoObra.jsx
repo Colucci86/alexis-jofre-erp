@@ -9,7 +9,7 @@ import {
 } from '../../services/planosService';
 
 const TIPOS_PUNTO = ['Toma', 'Luminaria', 'Interruptor', 'Tablero', 'Punto de luz', 'Bocina', 'Otro'];
-const URL_EJEMPLO = '/ejemplos/SPOTTI-ELECTRICO-Model.pdf';
+const URL_EJEMPLO = '/ejemplos/plano-ejemplo.pdf';
 const COLOR_POR_DEFECTO = '#9CA3AF';
 const GRIS_PENDIENTE = '#9CA3AF';
 
