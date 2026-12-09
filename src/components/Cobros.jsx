@@ -434,7 +434,7 @@ export default function Cobros() {
                 <input
                   type="text"
                   required
-                  placeholder="Ej: Pago de materiales eléctricos obra Colucci"
+                  placeholder="Ej: Pago de materiales eléctricos obra Ejemplo"
                   value={newTransaction.concepto}
                   onChange={(e) => setNewTransaction(prev => ({ ...prev, concepto: e.target.value }))}
                   className="w-full bg-[#0F1729] border border-[#334155] rounded-lg px-3 py-2 text-white focus:outline-none"

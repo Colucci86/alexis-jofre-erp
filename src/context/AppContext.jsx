@@ -88,14 +88,14 @@ const initialConfig = {
 const initialClientes = [
   {
     id: "c1",
-    nombre: "Martín Colucci / Pía Leiva",
+    nombre: "Cliente Ejemplo / Familia Demo",
     empresa: "Particular",
-    dni: "27.458.120",
-    cuit: "27-27458120-4",
-    telefono: "2616554321",
-    whatsapp: "2616554321",
-    email: "martin.colucci@gmail.com",
-    direccion: "Tandil 462, Dorrego",
+    dni: "00.000.000",
+    cuit: "00-00000000-0",
+    telefono: "2610000000",
+    whatsapp: "2610000000",
+    email: "cliente.ejemplo@example.com",
+    direccion: "Calle Ejemplo 123",
     localidad: "Guaymallén",
     provincia: "Mendoza",
     notas: "Cliente preferencial, se acepta forma de pago mixta (Efectivo + Canje).",
@@ -196,7 +196,7 @@ const initialServicios = [
 
 const initialPresupuestos = [
   {
-    id: "pres1", numero: "00016", clienteId: "c1", clienteNombre: "Martín Colucci / Pía Leiva", tipoTrabajo: "Remodelación", fecha: "2026-04-20", validez: "15 días hábiles", estado: "Aceptado",
+    id: "pres1", numero: "00016", clienteId: "c1", clienteNombre: "Cliente Ejemplo / Familia Demo", tipoTrabajo: "Remodelación", fecha: "2026-04-20", validez: "15 días hábiles", estado: "Aceptado",
     items: [
       { id: "i1", descripcion: "Zócalo placas de yeso antihumedad, perfil de ajuste, 60 cm alto", cantidad: 4.5, precioUnitario: 15500, total: 70000 },
       { id: "i2", descripcion: "Reparación y masillado completo paredes, 1 mano sellador fijador (material incluido), 2 manos pintura latex satinado un (1) color", cantidad: 30, precioUnitario: 13500, total: 400000 },
@@ -221,9 +221,9 @@ const initialPresupuestos = [
 
 const initialObras = [
   {
-    id: "o1", numero: "0008", clienteId: "c1", clienteNombre: "Martín Colucci / Pía Leiva", tipoTrabajo: "Remodelación",
+    id: "o1", numero: "0008", clienteId: "c1", clienteNombre: "Cliente Ejemplo / Familia Demo", tipoTrabajo: "Remodelación",
     descripcion: "Remodelación e instalaciones eléctricas + pintura y durlock.",
-    direccion: "Tandil 462, Dorrego", telefono: "2616554321",
+    direccion: "Calle Ejemplo 123", telefono: "2610000000",
     tecnicoAsignadoId: "t1", tecnicoAsignadoNombre: "Carlos Pereyra",
     fechaInicio: "2026-04-22", hora: "08:30",
     estado: "En curso", progreso: 65,
@@ -247,14 +247,14 @@ const initialObras = [
 ];
 
 const initialCobros = [
-  { id: "cob1", tipo: "Ingreso", fecha: "2026-04-22", clienteId: "c1", clienteNombre: "Martín Colucci / Pía Leiva", concepto: "Anticipo Presupuesto #00016", obraId: "o1", importe: 150000, formaPago: "Efectivo", observaciones: "" },
+  { id: "cob1", tipo: "Ingreso", fecha: "2026-04-22", clienteId: "c1", clienteNombre: "Cliente Ejemplo / Familia Demo", concepto: "Anticipo Presupuesto #00016", obraId: "o1", importe: 150000, formaPago: "Efectivo", observaciones: "" },
   { id: "cob2", tipo: "Ingreso", fecha: "2026-05-05", clienteId: "c3", clienteNombre: "Estudio Integral SRL", concepto: "Abono mantenimiento mensual", obraId: "", importe: 80000, formaPago: "Transferencia", observaciones: "" },
   { id: "cob3", tipo: "Egreso", fecha: "2026-04-23", proveedorId: "p1", proveedorNombre: "Electricidad Mendoza", categoria: "Materiales", concepto: "Compra de cables y térmicas para Obra #0008", importe: 54000, formaPago: "Transferencia", comprobante: "factura_elec_mza.pdf", observaciones: "Factura A" },
   { id: "cob4", tipo: "Egreso", fecha: "2026-05-02", proveedorId: "", proveedorNombre: "YPF Mendoza", categoria: "Combustible", concepto: "Combustible camioneta", importe: 25000, formaPago: "Tarjeta", comprobante: "", observaciones: "Carga gasoil" }
 ];
 
 const initialAgenda = [
-  { id: "e1", title: "Instalación eléctrica - Colucci", start: "2026-08-26T08:30:00", end: "2026-08-26T12:30:00", clienteId: "c1", clienteNombre: "Martín Colucci / Pía Leiva", obraId: "o1", tecnicoId: "t1", tecnicoNombre: "Carlos Pereyra", notes: "Finalizar colocación de tomas y cableado." },
+  { id: "e1", title: "Instalación eléctrica - Ejemplo", start: "2026-08-26T08:30:00", end: "2026-08-26T12:30:00", clienteId: "c1", clienteNombre: "Cliente Ejemplo / Familia Demo", obraId: "o1", tecnicoId: "t1", tecnicoNombre: "Carlos Pereyra", notes: "Finalizar colocación de tomas y cableado." },
   { id: "e2", title: "Visita relevamiento - Gómez", start: "2026-08-25T14:30:00", end: "2026-08-25T16:00:00", clienteId: "c2", clienteNombre: "Familia Gómez", obraId: "", tecnicoId: "t2", tecnicoNombre: "María López", notes: "Relevamiento de pintura y zócalos." }
 ];
 

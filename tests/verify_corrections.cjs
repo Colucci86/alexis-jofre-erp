@@ -440,7 +440,7 @@ async function setReactInput(page, selector, value) {
     }
     return true;
   }, { imp: 1000, obra: obraNum });
-  await setReactInput(page, 'input[placeholder="Ej: Pago de materiales eléctricos obra Colucci"]', concepto);
+  await setReactInput(page, 'input[placeholder="Ej: Pago de materiales eléctricos obra Ejemplo"]', concepto);
   await clickButtonContaining(page, 'Guardar Registro');
   await sleep(1000);
 

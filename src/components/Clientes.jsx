@@ -896,7 +896,7 @@ export default function Clientes() {
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder="Ej: Tandil 462, Dorrego"
+                      placeholder="Ej: Calle Ejemplo 123"
                       value={newCliente.direccion}
                       onChange={(e) => setNewCliente(prev => ({ ...prev, direccion: e.target.value }))}
                       className="w-full bg-[#0F1729] border border-[#334155] rounded-lg pl-3 pr-10 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
