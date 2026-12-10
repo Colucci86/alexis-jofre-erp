@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { generateId } from '../utils/id';
+import { proximoNumeroPresupuesto } from '../utils/numeros';
 import { shouldUseRemoteData } from '../lib/config';
 import { useAuth } from './AuthContext';
 import { validateMaterialConsumption } from '../utils/stockValidation.js';
@@ -579,7 +580,7 @@ export const AppProvider = ({ children }) => {
     if (remote) {
       const toSave = editingId
         ? { ...payload, numero: payload.numero || presupuestos.find(p => p.id === editingId)?.numero }
-        : { ...payload, numero: payload.numero || (Math.max(0, ...presupuestos.map(p => parseInt(p.numero, 10) || 0)) + 1).toString().padStart(5, '0') };
+        : { ...payload, numero: payload.numero || proximoNumeroPresupuesto(presupuestos) };
       const saved = editingId
         ? await presupuestosApi.updatePresupuesto(editingId, toSave)
         : await presupuestosApi.createPresupuesto(toSave);
@@ -593,7 +594,7 @@ export const AppProvider = ({ children }) => {
     }
     const created = {
       id: generateId(),
-      numero: payload.numero || (Math.max(0, ...presupuestos.map(p => parseInt(p.numero, 10) || 0)) + 1).toString().padStart(5, '0'),
+      numero: payload.numero || proximoNumeroPresupuesto(presupuestos),
       ...payload,
     };
     setPresupuestos(prev => [created, ...prev]);

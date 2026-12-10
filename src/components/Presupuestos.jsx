@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { buildPresupuestoPdf, descargarBlob, generatePresupuestoPDF } from '../utils/pdfGenerator';
 import { generateId } from '../utils/id';
+import { proximoNumeroPresupuesto } from '../utils/numeros';
 import { TIPOS_TRABAJO } from '../utils/categorias';
 import PresupuestoDocumento from './presupuesto/PresupuestoDocumento';
 import { 
@@ -188,7 +189,7 @@ export default function Presupuestos() {
       const saved = await savePresupuesto({
         ...pres,
         id: undefined,
-        numero: (Math.max(0, ...presupuestos.map(p => parseInt(p.numero, 10) || 0)) + 1).toString().padStart(5, '0'),
+        numero: proximoNumeroPresupuesto(presupuestos),
         fecha: new Date().toISOString().split('T')[0],
         estado: 'Borrador',
         obraCreada: false,
