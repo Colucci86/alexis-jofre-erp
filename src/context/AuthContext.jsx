@@ -188,6 +188,9 @@ export const AuthProvider = ({ children }) => {
         applyProfile(customUser);
         return { success: true };
       }
+
+      // Sin Supabase configurado y sin modo demo: avisar en vez de fallar en silencio.
+      return { success: false, error: 'La aplicación no está configurada correctamente.' };
     } catch (err) {
       const message = err.message || 'Error de inicio de sesión';
       setAuthError(message);
