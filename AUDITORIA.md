@@ -269,3 +269,40 @@ En una sesión anterior dijiste "dejalo asi" para la validación de presupuestos
 - El PDF `"Martin Colucci, Pia Leiva.pdf"` **restaurado** antes del respaldo.
 - `.env` / `.env.local` **nunca leídos ni modificados**.
 - Respaldo en disco: `../alexis-jofre-erp-BACKUP-20261208`.
+
+---
+---
+
+# CORRECCIONES POSTERIORES — rama `correcciones-seguras` (2026-12-08/10)
+
+## Qué se corrigió (cada cambio con build + suite completa antes de commitear)
+
+| # | Commit | Qué |
+|---|---|---|
+| C1 | `5a08765` | **Presupuestos: agregar línea no fallaba** — `upsert` con `defaultToNull: false` (PostgREST setaba `id=NULL` en líneas nuevas y violaba la PK). Test de simulación nuevo (`tests/update-presupuesto.test.cjs`, 8 checks, enchufado en `npm run test:demo`). |
+| C1b | `d8b7587` | `createPresupuesto`: mismo fix en el `insert` + limpieza del encabezado huérfano si fallan las partidas (aprobado por el usuario). |
+| C2 | `c54ef93` | **Datos reales fuera del bundle**: seeds y placeholders con "Colucci/Leiva", DNI/CUIT, teléfono, dirección y email reemplazados por ficticios. Verificado: `grep -ri "colucci\|leiva\|27-27458120" dist/` → 0 resultados. Emisor (teléfono/email del negocio) intacto. |
+| C3a | `3c5d1a4` + `8b19397` | Plano real de `public/ejemplos/` movido a `_privado/ejemplos/` (fuera del seguimiento con `git rm --cached`); generado `plano-ejemplo.pdf` ficticio con `scripts/generar-plano-ejemplo.cjs`; `URL_EJEMPLO` actualizado. |
+| C3b | `38a6839` | 9 archivos de la raíz (PDFs reales, capturas, WhatsApp) + `prompt_app_mantenimiento_integral.md` movidos a `_privado/archivos-raiz/` y fuera del seguimiento (archivos intactos en disco). |
+| F2.1 | `3ae12e3` | Deploy con build gate: `npm ci` + `npm run build` antes de publicar en Vercel. |
+| F2.2 | `2e7c950` | `updateBitacoraEntrada` detecta 0 filas afectadas (RLS bloqueante no da error) y avisa claro. |
+| F2.3 | `d98446a` | `login` devuelve error claro si la app no está configurada (en vez de terminar en silencio). |
+| F2.4 | `1e7bdf3` | Migración (NO ejecutada): trigger que impide a un técnico cambiar `entidad_tipo`/`entidad_id`/`usuario_nombre` en bitácora. |
+| N73 | `d00762a` | **Próximo presupuesto arranca en 00073** (piso en `src/utils/numeros.js`, aplicado en creación local/remota y duplicar) + migración de sync de secuencia. Verificado E2E: genera `00073`. |
+
+## Verificación final de esta rama
+
+- `npm run build`: exit 0
+- `npm run test:demo`: smoke 22/22 + verify 33/33 + update-presupuesto 8/8
+- `npm audit --omit=dev`: 0 vulnerabilities
+- Archivos eliminados: **0** (los `delete mode` del diff son solo movimientos `git rm --cached`; los 11 archivos existen en `_privado/`)
+
+## Pendientes / decisiones del usuario
+
+1. **Correr en Supabase (SQL Editor), en orden:**
+   - `supabase/migrations/2026-12-10_presupuesto_numero_min_73.sql` (secuencia desde 00073)
+   - `supabase/migrations/2026-12-10_bitacora_restriccion_tecnico.sql` (restricción para técnicos)
+   - (`2026-12-08_rls_fix.sql` ya fue aplicada por el usuario)
+2. **Historial git**: los archivos reales siguen en commits anteriores PÚBLICOS; limpiarlos requiere `git filter-repo` — decisión del usuario.
+3. **11 vulnerabilidades dev** (vite/puppeteer…): solo con `npm audit fix --force`, prohibido por reglas.
+4. Merge a `main` + push: **autorizado por el usuario ("hacelo vos") y ejecutado en el cierre de esta sesión.**
