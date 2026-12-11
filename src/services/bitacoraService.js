@@ -17,7 +17,12 @@ export async function updateBitacoraEntrada(id, cambios) {
 
   if (Object.keys(payload).length === 0) return;
 
-  const { error } = await supabase.from('bitacora').update(payload).eq('id', id);
+  const { data, error } = await supabase.from('bitacora').update(payload).eq('id', id).select('id');
   const serviceError = handleSupabaseError(error);
   if (serviceError) throw serviceError;
+  // Postgres no informa error cuando una política RLS bloquea el UPDATE:
+  // simplemente afecta 0 filas. Lo detectamos y avisamos claro.
+  if (!data?.length) {
+    throw new Error('No se actualizó ninguna entrada de bitácora. Verificá que exista y que tu usuario tenga permiso.');
+  }
 }
